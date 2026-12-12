@@ -1,0 +1,161 @@
+/**
+ * Theme CSS Custom Properties
+ * Premium modern professional UI/UX palette with gradients
+ * Font: Roboto Condensed (headings) + Roboto (body)
+ *
+ * Typography roles each own a distinct colour so hierarchy reads at a glance:
+ *   headings -> coral/red/purple gradient
+ *   bold     -> amber-orange
+ *   italic   -> orchid pink
+ *   paragraph-> neutral warm grey
+ *   link     -> cyan-blue
+ */
+
+:root {
+  /* Primary colors - Coral-red accent */
+  --color-primary: #fb7185;
+  --color-primary-hover: #f43f5e;
+  --color-primary-gradient: linear-gradient(135deg, #fb7185 0%, #ec4899 100%);
+
+  /* Secondary colors - Teal accent */
+  --color-secondary: #22d3ee;
+  --color-secondary-hover: #0891b2;
+
+  /* Background colors - Charcoal-night */
+  --color-background: #0e0f12;
+  --color-background-gradient: linear-gradient(135deg, #0e0f12 0%, #17191c 50%, #0e0f12 100%);
+
+  /* Text colors */
+  --color-text: #eaeaea;
+  --color-text-muted: #8a8f98;
+
+  /* Typography roles */
+  --color-heading-gradient: linear-gradient(115deg, #fb7185 0%, #ec4899 45%, #38bdf8 100%);
+  --color-heading-solid: #fda4af;
+  --color-strong: #fbbf24;
+  --color-emphasis: #e879f9;
+  --color-paragraph: #c4c4c4;
+  --color-link: #67e8f9;
+  --color-link-hover: #93c5fd;
+
+  /* Typography element overrides */
+  --ezw-heading-color: var(--color-heading-gradient);
+  --ezw-heading-solid-color: var(--color-heading-solid);
+  --ezw-strong-color: var(--color-strong);
+  --ezw-emphasis-color: var(--color-emphasis);
+  --ezw-paragraph-color: var(--color-paragraph);
+  --ezw-link-color: var(--color-link);
+  --ezw-link-hover-color: var(--color-link-hover);
+
+  /* Sidebar colors */
+  --color-sidebar-bg: #17191c;
+  --color-sidebar-text: #eaeaea;
+  --color-sidebar-hover: #232328;
+  --color-sidebar-active: #2d2f34;
+
+  /* Code block colors */
+  --color-code-bg: #17191c;
+  --color-code-text: #eaeaea;
+  --color-code-muted: #8a8f98;
+
+  /* Border colors */
+  --color-border: #232328;
+
+  /* Premium extras */
+  --color-accent: #fb7185;
+  --color-accent-teal: #22d3ee;
+  --color-accent-cyan: #67e8f9;
+  --color-surface: #17191c;
+  --color-surface-elevated: #232328;
+  --color-glow: 0 0 20px rgba(251, 113, 133, 0.22);
+  --color-radius: 12px;
+  --color-radius-card: 16px;
+}
+
+.dark {
+  --color-primary: #fb7185;
+  --color-primary-hover: #f43f5e;
+  --color-primary-gradient: linear-gradient(135deg, #fb7185 0%, #ec4899 100%);
+  --color-secondary: #22d3ee;
+  --color-secondary-hover: #0891b2;
+  --color-background: #0e0f12;
+  --color-background-gradient: linear-gradient(135deg, #0e0f12 0%, #17191c 50%, #0e0f12 100%);
+  --color-text: #eaeaea;
+  --color-text-muted: #8a8f98;
+  --color-heading-gradient: linear-gradient(115deg, #fb7185 0%, #ec4899 45%, #38bdf8 100%);
+  --color-heading-solid: #fda4af;
+  --color-strong: #fbbf24;
+  --color-emphasis: #e879f9;
+  --color-paragraph: #c4c4c4;
+  --color-link: #67e8f9;
+  --color-link-hover: #93c5fd;
+  --color-sidebar-bg: #17191c;
+  --color-sidebar-text: #eaeaea;
+  --color-sidebar-hover: #232328;
+  --color-sidebar-active: #2d2f34;
+  --color-code-bg: #17191c;
+  --color-code-text: #eaeaea;
+  --color-code-muted: #8a8f98;
+  --color-border: #232328;
+  --color-accent: #fb7185;
+  --color-accent-teal: #22d3ee;
+  --color-accent-cyan: #67e8f9;
+  --color-surface: #17191c;
+  --color-surface-elevated: #232328;
+  --color-glow: 0 0 20px rgba(251, 113, 133, 0.22);
+}
+
+/* Headings: gradient text */
+.ezw-prose h1,
+.ezw-prose h2,
+.ezw-prose h3,
+.ezw-prose h4,
+.ezw-prose h5,
+.ezw-prose h6 {
+  background: var(--ezw-heading-color);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-decoration: none;
+}
+
+/* Bold: amber-orange */
+.ezw-prose strong,
+.ezw-prose b {
+  color: var(--ezw-strong-color);
+  font-weight: 700;
+}
+
+/* Italic: orchid pink */
+.ezw-prose em,
+.ezw-prose i {
+  color: var(--ezw-emphasis-color);
+  font-style: italic;
+}
+
+/* Bold + italic together */
+.ezw-prose strong em,
+.ezw-prose em strong,
+.ezw-prose b i,
+.ezw-prose i b {
+  color: var(--ezw-emphasis-color);
+  font-weight: 700;
+  font-style: italic;
+}
+
+/* Paragraphs and list copy: neutral warm grey */
+.ezw-prose p,
+.ezw-prose li {
+  color: var(--ezw-paragraph-color);
+}
+
+/* Links: cyan-blue, underlined on hover only */
+.ezw-prose a {
+  color: var(--ezw-link-color);
+  text-decoration: none;
+}
+
+.ezw-prose a:hover {
+  color: var(--ezw-link-hover-color);
+  text-decoration: underline;
+}
