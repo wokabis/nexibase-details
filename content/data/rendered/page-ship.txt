@@ -1,0 +1,342 @@
+NexiBase Architecture Atlas
+NEXIBASE/NEXIBASE · V0.35.2
+ARCHITECTURE
+PLUGINS
+DATA MODEL
+DESIGN SYSTEM
+AGNOSTIC REFACTOR
+WHITE-LABEL & SHIP
+UPSTREAM
+06 / WHITE-LABEL & SHIP
+From clone to a branded, compliant, deployable product.
+
+The licence is MIT: clone it, change it, sell it, and keep the copyright notice. What follows is the ordering that matters — which files to touch, in what sequence, and which upstream behaviours will silently fight you if you get the order wrong. The single most common failure is rebranding before understanding the plugin compiler; the second most common is shipping the Korean-specific compliance and login defaults to a non-Korean audience.
+
+LICENCE
+MIT
+attribution required
+REBRAND TASKS
+12
+ordered checklist
+COUPLING POINTS
+9
+must generalise
+RISKS
+12
+with mitigations
+6.1
+White-label checklist
+do these in order
+Site identity
+NONE
+
+Set the site name, description, canonical URL, keywords and verification tokens in Admin → Settings. These are Setting rows read by loadSiteSettings() with safe fallbacks, so they change at runtime with no rebuild.
+
+BRANDING
+Admin → Settings / Setting table
+Logo and favicon
+LOW
+
+The site logo is stored in users.image and the real file lives under /uploads — it is a URL, not a database blob, so both the row and the asset must be replaced. The favicon is a static file at src/app/favicon.ico.
+
+BRANDING
+users.image + public/uploads + src/app/favicon.ico
+Colour theme
+NONE
+
+Create src/themes/<brand>/theme.css as a set of CSS custom properties, plus an optional theme.meta.ts with a display name. Run the scanner; the theme appears in the admin picker. The application does not change.
+
+BRANDING
+src/themes/<brand>/theme.css
+Fine visual tuning
+NONE
+
+Edit custom.css for runtime overrides — no build step, no redeploy. This is the fastest path to per-client visual tuning once the base theme exists.
+
+BRANDING
+src/app/custom.example.css
+Header and footer chrome
+LOW
+
+Create src/layouts/<brand>/ containing Header.tsx and optionally HomePage.tsx and Footer.tsx. Any component you do not provide falls back to the default layout, so you can override just the header.
+
+BRANDING
+src/layouts/<brand>/
+Navigation
+NONE
+
+Navigation is data, not code: create Menu rows with a position of header or footer, a tree of children, icons, sort order and visibility. Reordering is drag-and-drop in the admin.
+
+BRANDING
+Menu table / Admin → Menus
+Homepage composition
+NONE
+
+Create a WidgetPage row with a slug and a layout template, then drag widgets into the top, center, bottom, left and right zones of the 12-column grid in the admin widget editor.
+
+BRANDING
+WidgetPage + PageWidget / Admin → Pages
+Copy and translations
+MEDIUM
+
+A new install language needs two files: src/locales/{locale}.json and src/lib/install/seed-{locale}.ts. The scanner registers the pair automatically and the install wizard shows a new language button with zero code changes.
+
+CONTENT
+src/locales/{locale}.json + src/lib/install/seed-{locale}.ts
+Email templates
+HIGH
+
+src/lib/email.ts is roughly 18KB of hardcoded Korean HTML for verification, notifications and order messages. Translation is not enough — these need to become templates with a shared layout and locale-keyed bodies.
+
+CONTENT
+src/lib/email.ts
+Legal documents
+LOW
+
+Policies are versioned rows keyed by slug with an active flag. Publish a new version rather than editing the live one, so anyone who agreed to the previous version can still see it.
+
+COMPLIANCE
+Policy table / Admin → Policies
+Social sign-in providers
+MEDIUM
+
+Google, Naver and Kakao are hardcoded in the auth options. A different market needs a different provider set, and Naver/Kakao require developer accounts you may not want to hold.
+
+IDENTITY
+src/lib/auth-options.ts
+Remove the demo widgets and AI plugins
+MEDIUM
+
+NexibaseHero, NexibaseHomeHero, NexibaseLandingHero, PgPromoSir and DemoGuide are site-specific widgets for nexibase.com. They live in src/widgets/ so they cannot be disabled — they must be deleted. The vibe-coding-recipes and polls plugins depend on the Anthropic SDK.
+
+CLEANUP
+src/widgets/* + src/plugins/vibe-coding-recipes + src/plugins/polls
+6.2
+Region coupling points
+where Korea is hardcoded into the core
+Withdrawal policy and reason codes
+compliance
+COUPLING
+
+The reason vocabulary (rarely_used, no_feature, moved_service, privacy, other) and the anonymised nickname template are Korean-market shaped and live in the core withdrawal engine.
+
+GENERALISE TO
+
+A ComplianceProfile interface with a per-jurisdiction reason-code set, an anonymisation template, and a configurable retention window.
+
+Core withdrawal policy
+compliance
+COUPLING
+
+src/lib/core-withdrawal-policy.ts declares how every core model behaves on withdrawal. It is the authoritative list of what personal data the platform stores.
+
+GENERALISE TO
+
+Keep the policy contract, but generate it from a jurisdiction profile so the same platform can ship PIPA, GDPR and CCPA variants without a code change.
+
+Default site locale
+i18n
+COUPLING
+
+site-settings.ts falls back to 'ko' when the setting is absent, and the install wizard seeds Korean boards and menus by default.
+
+GENERALISE TO
+
+Make the fallback locale a per-installation parameter chosen in the install wizard, with the core defaulting to 'en'.
+
+OAuth provider list
+identity
+COUPLING
+
+Three providers are hardcoded and each one runs with allowDangerousEmailAccountLinking: true, which links accounts by unverified email match.
+
+GENERALISE TO
+
+A provider registry read from configuration, with verified-email linking required by default and account linking recorded in an audit log.
+
+Install seed data
+i18n
+COUPLING
+
+Every install language needs a matching seed file with translated board names, menu entries and default content. It is a second required file per locale, which is easy to forget.
+
+GENERALISE TO
+
+Derive seed boards from a locale-neutral template with a translation dictionary, so a new language needs one file rather than two.
+
+MySQL type annotations
+data
+COUPLING
+
+@db.VarChar, @db.LongText and @db.Text appear throughout the core schema, and Post uses @@fulltext. These are MySQL-only constructs.
+
+GENERALISE TO
+
+Move column type hints into a per-dialect generator profile and replace full-text search with a SearchPort interface.
+
+Middleware runtime
+ops
+COUPLING
+
+src/proxy.ts imports Prisma directly, which forces the Node runtime for middleware and rules out an edge deployment.
+
+GENERALISE TO
+
+Read plugin state from an edge-compatible source (KV or a precomputed map) so the middleware stays runtime-agnostic.
+
+Search implementation
+data
+COUPLING
+
+Search relies on MySQL FULLTEXT over post title and content, with a dedicated 17KB route handling filters.
+
+GENERALISE TO
+
+A SearchPort with a MySQL implementation today and a tsvector implementation for Postgres, with the same filter contract.
+
+Operator documentation
+ops
+COUPLING
+
+The AGENTS.md file and the deploy/home/ tooling are written in Korean and describe the maintainer's own production site. AGENTS.md explicitly forbids running that tooling for ordinary installs.
+
+GENERALISE TO
+
+Keep the operational intent but rewrite for your own deployment; delete deploy/home/ entirely so nobody can accidentally run it.
+
+THE WITHDRAWAL SUBSYSTEM IS THE SHARPEST EDGE
+NexiBase implements a two-phase account withdrawal that is shaped by Korean privacy expectations: a synchronous anonymisation transaction that rewrites the user row, unlinks OAuth accounts and writes an audit job, followed by an asynchronous batched cleanup that walks a per-plugin policy manifest and deletes rows. It is well-engineered — but the policy vocabulary, the default anonymised nickname, the reason codes and the cron dependency are all Korean-shaped. If your audience is not Korean, generalise the policy vocabulary into a locale-neutral enum set and move the reason codes into the compliance profile.
+6.3
+Fork → ship runbook
+exact commands, correct order
+Phase 1 — Acquire
+1 STEP
+01
+Clone with submodules and rename the remote
+
+Clone the repository with its submodules so the shop plugin is present, then rename the origin remote to upstream and add your own repository as origin. This preserves the ability to pull upstream fixes later.
+
+COPY
+git clone --recurse-submodules https://github.com/nexibase/nexibase.git nexibase
+cd nexibase
+git remote rename origin upstream
+git remote add origin git@github.com:<you>/nexibase.git
+git checkout -b brand/v1
+MIT licence: keep the LICENSE file and the copyright notice in any distribution.
+Phase 2 — Database
+2 STEPS
+Phase 3 — Install
+1 STEP
+Phase 4 — First run
+1 STEP
+Phase 5 — Rebrand
+6 STEPS
+Phase 6 — Compliance
+3 STEPS
+Phase 7 — Deploy
+5 STEPS
+Phase 8 — Maintain
+2 STEPS
+6.4
+Risk register
+the things that will wake you up
+#	AREA	RISK	SEV	MITIGATION
+01	security	
+Plugin source executes during your build
+scan-plugins.js evaluates admin menu and withdrawal policy arrays with new Function(). Any plugin repository you add to src/plugins/ executes its source during npm run build, with access to your CI environment and any secrets present there.
+	HIGH
+p: medium
+	Move those files to validated JSON (recommendation R02), and review plugin source before adding it. Never add a plugin from an unverified fork.
+02	performance	
+Internal HTTP call on every plugin request
+The middleware fetches the application's own /api/settings/plugin-status endpoint for each plugin slug on each matching request. Under load this multiplies latency and request volume, and on serverless it consumes a function invocation per page view.
+	HIGH
+p: high
+	Replace with an in-process lookup (R06) before you serve meaningful traffic. Monitor p95 latency on plugin routes.
+03	ops	
+Serverless deployment loses uploaded media
+Uploads are written to the local filesystem under public/uploads. On an ephemeral serverless filesystem every uploaded image disappears on the next cold start or redeploy.
+	HIGH
+p: high
+	Implement the StorageDriver seam (R07) with an S3 or Supabase Storage driver before deploying to any serverless platform.
+04	security	
+Social account takeover via email linking
+All three OAuth providers run with allowDangerousEmailAccountLinking: true. An account created at a provider with someone else's email address inherits that local account, including its posts, orders and role.
+	HIGH
+p: low
+	Remove the flag and require explicit ownership confirmation before linking (R04). If you keep it, monitor for anomalous sign-ins in the login logs.
+05	ops	
+Prisma connection exhaustion on serverless
+The Prisma client opens a MySQL connection per instance. Serverless platforms create many instances concurrently, which exhausts the database's connection limit and fails requests with connection errors.
+	HIGH
+p: medium
+	Use a connection pooler (RDS Proxy, PlanetScale, ProxySQL) or deploy the app as a long-running container on Fly, Railway or a VPS.
+06	community	
+Upstream release cadence outruns your fork
+Upstream shipped roughly 35 releases in six months from a single maintainer. A fork that does not merge regularly accumulates a divergent codebase, and each later merge produces conflicts in the scanner, the middleware and the auth options.
+	MEDIUM
+p: high
+	Merge monthly, keep the upstream remote configured, and resolve conflicts in the scanner early — a scanner conflict usually signals a deeper architectural change upstream.
+07	ops	
+Slug changes break the route tree until restart
+A plugin slug can be overridden in the database at runtime, but the App Router wrappers are generated at build time from the build-time slug. Until the process restarts, the database slug and the route tree disagree.
+	MEDIUM
+p: medium
+	Treat slug changes as a deploy-time operation. Consider runtime slug resolution (R09-adjacent) if you expect frequent changes.
+08	compliance	
+Withdrawal phase 2 silently stops
+The asynchronous half of account withdrawal runs from a cron script. If the scheduler is not configured — or stops — users are anonymised but their posts, comments and other personal data are never deleted, while the job rows sit in 'pending' forever.
+	HIGH
+p: medium
+	Schedule and monitor the withdrawal cron, alert on job rows stuck in 'pending' beyond a threshold, and test a full withdrawal end to end after every deploy.
+09	compliance	
+Korean-market compliance leaks into a foreign deployment
+The withdrawal reason vocabulary, the anonymised nickname template, the default ko locale and the hardcoded Korean email templates all ship in the core. A deployment to a non-Korean audience inherits behaviour that was written for a different legal regime.
+	MEDIUM
+p: high
+	Implement the ComplianceProfile abstraction (R05) before a non-Korean launch, and review the legal document set with counsel for your jurisdiction.
+10	data	
+Full-text search degrades for CJK
+Post search uses a MySQL FULLTEXT index. MySQL's default parser tokenises on whitespace, so Korean and Japanese text — which has no spaces — is indexed very poorly without an ngram parser configured at the server level.
+	MEDIUM
+p: medium
+	Configure the MySQL ngram parser for CJK, or move to the SearchPort abstraction with a language-appropriate implementation.
+11	community	
+Missing end-to-end coverage hides regressions
+The test suite is unit-level only. A change to the plugin compiler, the middleware or the widget grid can break the site in ways no test notices, and upstream ships changes weekly.
+	MEDIUM
+p: medium
+	Add a Playwright suite over install, sign-in, post, comment, withdraw and the admin widget editor (R12), and run it on every merge.
+12	data	
+Plugin model namespace collision
+All plugin models share one flat namespace with no prefixing, and one shared migration history. Two plugins that choose the same model name break the build with a Prisma error, and no plugin author can ship a migration independently.
+	MEDIUM
+p: medium
+	Adopt the namespacing and migration-coordination plan (R11) before onboarding third-party plugins, and add a collision check to the scanner with a clear error message.
+6.5
+Where this actually deploys
+Docker / VPS
+BEST FIT
+
+A Dockerfile and docker-compose.yml ship with the repo. MySQL + Prisma + Sharp + local filesystem uploads all work unmodified. This is the path of least resistance.
+
+Fly.io / Railway
+VIABLE
+
+Works with a managed MySQL and a persistent volume for /uploads. Add a Dockerfile, set NEXTAUTH_URL and NEXT_PUBLIC_APP_URL, and put a cron on the withdrawal retry script.
+
+Vercel
+FRICTION
+
+Serverless filesystems are ephemeral so uploads break; MySQL needs a pooler; Prisma needs a driver for the target runtime. Doable with S3 storage and Neon/PlanetScale, but you are rewriting the deployment story.
+
+DO NOT SKIP THIS
+NexiBase is explicitly a self-hosted platform. The upstream project ships an operator-only deployment tool under deploy/home/for its own production site, and its AGENTS.md explicitly states that it must not be run for ordinary installs, builds, seeds or demo deployments. Do not copy that directory into your fork's deploy path.
+You now have the full picture
+Architecture, plugin contract, data model, design surfaces, agnostic seams and the runbook.
+BACK TO ARCHITECTURE
+FORK · MODIFY · EXTEND · WHITE-LABEL — ALL PERMITTED UNDER MIT
+INDEPENDENT ARCHITECTURE RESEARCH · NOT AFFILIATED WITH THE NEXIBASE AUTHORS
+NexiBase is MIT-licensed. Forking, modifying, sublicensing and white-labeling are all permitted by the licence — the obligations are attribution and licence preservation.
+RUNBOOK
+SOURCE

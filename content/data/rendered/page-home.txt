@@ -1,0 +1,469 @@
+NexiBase Architecture Atlas
+NEXIBASE/NEXIBASE · V0.35.2
+ARCHITECTURE
+PLUGINS
+DATA MODEL
+DESIGN SYSTEM
+AGNOSTIC REFACTOR
+WHITE-LABEL & SHIP
+UPSTREAM
+01 / ARCHITECTURE
+A CMS that treats plugins as the unit of product, not the unit of code.
+
+NexiBase is a Next.js 16 App Router application whose entire feature surface is assembled at build time by scanning a folder of conventions. The kernel owns authentication, persistence, layout, theming and the widget grid; everything else — boards, shop, polls, FAQs, policies — is a folder under src/plugins/ that declares what it is and what it brings with it. Understanding that one decision explains almost every other design choice in the repository.
+
+RELEASE
+v0.35.2
+Next.js 16.4.3 bump
+STARS
+18
+live from GitHub
+FORKS
+6
+MIT licensed
+CORE MODELS
+24
+Prisma / MySQL
+PLUGINS
+4 core + 4 bundled + 1 submodule
+convention-driven
+LICENSE
+MIT
+fork & white-label OK
+THE THESIS IN ONE PARAGRAPH
+NexiBase is not a plugin host — it is a plugin compiler. There is no runtime plugin loader, no dynamic import map, no sandbox, no marketplace. A Node script reads the filesystem at build time, regex-parses each plugin's source, and emits TypeScript. The compiler writes: a manifest, a merged Prisma schema, Next.js route wrappers, a widget registry, a header-widget registry, a locale registry, a withdrawal-policy manifest, and merged translation files. Everything the runtime knows about plugins is a consequence of those generated files. That is the single most important thing to internalise before you fork it.
+1.1
+The six-layer stack
+read top-down: request flows down, data flows up
+Edge / Proxy
+HIGH COUPLING
+Install gate · locale forcing · plugin blocking · session cookie re-anchor
+COLLAPSE
+
+The single entry gate. It resolves install state, forces the locale, runs next-intl negotiation, blocks routes belonging to disabled plugins, and re-anchors the session cookie. Everything else in the system can be reasoned about only after this file has run.
+
+RESPONSIBILITIES
+Determine install state from the site_initialized setting and the user count, cached in-process
+Redirect to /install or /setup-required when the database is unreachable or empty
+Force the NEXT_LOCALE cookie from the database site_locale so browser and server never disagree
+Block requests whose path matches a disabled plugin slug, rewriting to /not-found
+Re-issue the next-auth session cookie with explicit httpOnly / sameSite / secure flags
+TECHNOLOGY
+NextRequest / NextResponse
+next-intl middleware
+Prisma
+Prisma
+KEY FILES
+src/proxy.ts
+src/i18n/routing.ts
+src/i18n/request.ts
+FORK NOTE
+
+src/proxy.ts imports Prisma directly, which forces the Node runtime for middleware and blocks an Edge deployment. It also performs an internal HTTP fetch per plugin slug per request — the single biggest performance liability in the request path.
+
+Routing & Locale Shell
+MEDIUM COUPLING
+Locale-prefixed App Router + catch-all widget pages + generated plugin wrappers
+EXPAND
+Plugin Runtime
+HIGH COUPLING
+Convention-driven modules compiled at build time into a static manifest
+EXPAND
+Application Kernel
+HIGH COUPLING
+Boards, comments, content, FAQs, policies, notifications, messaging, email, search, install wizard
+EXPAND
+Presentation System
+LOW COUPLING
+Layout swapping · CSS-variable theming · data-driven widget grid
+EXPAND
+Persistence
+HIGH COUPLING
+Prisma client over MySQL, one flat schema, one flat migration history
+EXPAND
+Build-Time Compiler
+MEDIUM COUPLING
+Filesystem scanning, source-text parsing, artifact emission
+EXPAND
+1.2
+Subsystem map
+what each engine actually owns
+DOMAIN ENGINE
+Board & Comment Engine
+
+Board, comment, reaction, content, FAQ, policy, notification, messaging and settings engines that exist as core code rather than plugins. Each one is a candidate for extraction into the plugin model if you want third parties to extend them.
+
+DOMAIN ENGINE
+Community Primitives
+
+Threaded comments with parentId, secret posts, reaction rows, view/like/comment counters and board-level membership flags for read, write, comment and list access.
+
+ENGAGEMENT ENGINE
+Notifications
+
+In-app Notification rows plus optional email delivery, gated by per-user NotificationPreference flags for comment, reply, mention, order and DM events.
+
+MESSAGING ENGINE
+Direct Messages
+
+One-to-one threads addressed by UUID so sequential ids cannot be enumerated, cursor pagination loading the newest 30 messages, five-second polling only while a thread is open, and per-viewer hiding that auto-restores when the other party writes.
+
+LEGAL CONTENT ENGINE
+Policies
+
+Versioned policies keyed by slug and version with an isActive flag, so a policy change publishes a new version rather than mutating a document that users may have already agreed to.
+
+SUPPORT CONTENT ENGINE
+FAQs
+
+Categories, ordering, published flag, a helpful/notHelpful ledger and an immutable per-viewer view ledger keyed by user or signed visitor.
+
+NAVIGATION ENGINE
+Menus
+
+A tree of Menu rows with position (header/footer), parent/child relations, icons, sort order, visibility and a drag-and-drop reorder endpoint that writes the new ordering.
+
+COMPOSITION ENGINE
+Widget Pages
+
+WidgetPage rows describe a page (slug, layout template, SEO fields) and PageWidget rows place registered widgets into zones with column and row spans and JSON settings.
+
+COMPLIANCE ENGINE
+Withdrawal & Privacy
+
+Two-phase account withdrawal: a synchronous transaction that anonymises the User row, unlinks OAuth accounts and writes an audit job, then an asynchronous pass that walks the per-plugin policy manifest and batch-deletes rows. Every plugin must declare a policy or the build fails.
+
+IDENTITY ENGINE
+Authentication &amp; Roles
+
+Email and social sign-in with a Prisma adapter, JWT sessions, a role field, per-account status (active, inactive, banned, withdrawn) and a policy gate that can disable email login or new registration entirely.
+
+OBSERVABILITY ENGINE
+Analytics
+
+GoogleAnalytics.tsx plus a server-side GA4 Data API client and an admin connection test, both driven by admin-supplied credentials. Analytics identity is hardcoded to Google.
+
+PROVISIONING ENGINE
+Install Wizard
+
+The /install route picks a language, creates the first administrator, writes the site name and seeds default boards, menus and widgets from the locale-specific seed file.
+
+MEDIA ENGINE
+Attachments &amp; Uploads
+
+Attachment rows track filename, stored name, path, size, MIME type, download count and thumbnail path. Images are processed by Sharp into WebP and written under public/uploads; there is no object-storage abstraction.
+
+DISCOVERY ENGINE
+Search
+
+MySQL FULLTEXT over Post.title and Post.content, with a 17KB search route handling filtering across boards, categories, dates and authors.
+
+I18N ENGINE
+Internationalisation
+
+Locale-prefixed routing where the proxy forces the database site_locale over the browser preference, and message bundles are the shallow merge of core and every enabled plugin's locale JSON.
+
+THEMING ENGINE
+Theme Runtime
+
+Three shipped themes — default, cool-blue and ocean-blue — each a theme.css of CSS custom properties plus an optional theme.meta.ts. The scanner copies the stylesheet to public/themes and emits a manifest.
+
+1.3
+Request lifecycle
+what happens between a URL and a row
+01
+Install state gate
+src/proxy.ts
+
+The proxy reads the site_initialized setting and the user count in parallel. Either being satisfied means 'installed'; only both failing means the install wizard is shown. The result is cached in-process so this query runs once per server lifetime.
+
+EDGE
+getInstallState()
+02
+Locale is forced from the database
+src/proxy.ts → next-intl
+03
+Plugin route gating
+src/proxy.ts → /api/settings/plugin-status
+04
+Route resolution
+src/app/[locale]/
+05
+Server-side data access
+src/lib/prisma.ts
+06
+Widget rendering
+src/lib/widgets/renderer.tsx
+07
+Write path and permissions
+src/app/api/**/route.ts
+08
+Notification fan-out
+src/lib/notification.ts
+09
+Account withdrawal
+src/lib/withdrawal/execute.ts
+10
+Build pipeline
+package.json scripts
+1.4
+The build-time compiler
+scripts/scan-*.js → generated TypeScript
+NPM RUN DEV / NPM RUN BUILD
+Three scanners, one contract
+
+Every entry point runs the scanners before Next.js is even invoked. There is no postinstall fallback for a stale registry — the registry is regenerated every time.
+
+PACKAGE.JSON
+"dev":   "node scripts/scan-plugins.js && node scripts/scan-layouts.js && node scripts/scan-themes.js && prisma generate && next dev --turbopack",
+"build": "node scripts/scan-plugins.js && node scripts/scan-layouts.js && node scripts/scan-themes.js && node scripts/check-no-cookie-consent.cjs && prisma generate && next build"
+scan-plugins.js
+plugins → manifest, schema, wrappers, registries
+scan-layouts.js
+layouts → manifest + component map
+scan-themes.js
+themes → manifest + public/*.css
+WHY THIS MATTERS FOR A FORK
+The scanners regex-parse source text, they do not import your plugin. A plugin's plugin.ts is matched with /name:\s*['"`].../ patterns; its admin menu array is executed with new Function('return ' + array). If you restructure your plugin metadata, the scanner silently mis-parses it. This is the #1 upstream-coupling trap — see finding F01.
+GENERATED ARTIFACTS
+Everything the scanners emit
+01
+src/plugins/_generated.ts
+SCAN-PLUGINS.JS
+
+The runtime's view of the plugin world: name, slug, version, author, defaultEnabled, and boolean capability flags for routes, api, admin, widgets, menus and schema, plus the parsed header/footer menus, widget metas, admin menus and myPage menus.
+
+produces → pluginManifest: Record<string, PluginMeta>
+02
+prisma/schema.prisma
+SCAN-PLUGINS.JS
+
+The single flat Prisma schema Prisma actually generates a client from: core models from schema.base.prisma, then every plugin's models appended verbatim, with plugin User relations spliced in.
+
+produces → merged schema = base + plugin models + injected User relations
+03
+src/app/[locale]/<slug>/**/page.tsx
+SCAN-PLUGINS.JS
+
+For each page.tsx inside a plugin's routes/ folder, a one-line re-export wrapper is written into the App Router tree, including generateMetadata when the source exports it.
+
+produces → export { default, generateMetadata } from '@/plugins/<folder>/routes/...'
+04
+src/app/api/<slug>/**/route.ts
+SCAN-PLUGINS.JS
+
+For each route.ts inside a plugin's api/ folder, a wrapper re-exporting only the HTTP verbs actually implemented — GET, POST, PUT, DELETE or PATCH.
+
+produces → export { GET, POST } from '@/plugins/<folder>/api/...'
+05
+src/app/[locale]/admin/<slug>/page.tsx
+SCAN-PLUGINS.JS
+
+Admin page wrappers are written into the locale-scoped admin tree, skipping the admin/api subfolder so admin API handlers do not become pages.
+
+produces → export { default } from '@/plugins/<folder>/admin/page'
+06
+src/app/api/admin/<slug>/**/route.ts
+SCAN-PLUGINS.JS
+
+Admin API handlers get their own wrappers under the admin API prefix, mirroring the public plugin API tree one level deeper.
+
+produces → export { GET, POST, PUT, DELETE } from '@/plugins/<folder>/admin/api/...'
+07
+src/lib/widgets/_generated-registry.ts
+SCAN-PLUGINS.JS
+
+The client-side widget registry: a map from kebab-case widget key to a dynamic import, label, description, default zone, default spans and settings schema. Independent widgets from src/widgets and plugin widgets are merged into one map.
+
+produces → widgetRegistry with dynamic() imports and per-widget ssr flags
+08
+src/lib/widgets/_generated-metadata.ts
+SCAN-PLUGINS.JS
+
+A metadata-only twin of the widget registry with no component imports, so server routes can read widget labels and defaults without pulling client code into the server bundle.
+
+produces → widgetMetadata + widgetKeys
+09
+src/lib/widgets/_generated-header-widgets.ts
+SCAN-PLUGINS.JS
+
+Plugins that ship a header-widget.tsx get an entry here, letting a plugin inject an icon or control into the site header without editing core layout code.
+
+produces → headerWidgets: { folder, component }[]
+10
+src/lib/withdrawal/_generated-policies.ts
+SCAN-PLUGINS.JS
+
+The per-plugin privacy policy manifest. Each plugin declares retain, retain-via-parent, delete or custom for every model that references a user. A missing policy file fails the build.
+
+produces → pluginWithdrawalPolicies: Record<string, WithdrawalPolicyEntry[]>
+11
+src/i18n/_generated-locales.ts
+SCAN-PLUGINS.JS
+
+The set of installable locales is derived by intersecting the locale JSON files with the presence of a matching install seed file. Both are required for a language to be offered at /install.
+
+produces → SUPPORTED_LOCALES const + SupportedLocale type
+12
+src/lib/install/_generated-registry.ts
+SCAN-PLUGINS.JS
+
+Maps each supported locale to its install seed function and display name, so the install wizard can offer every language with its own seeded boards and menus.
+
+produces → localeRegistry: Record<string, { displayName, seed }>
+13
+src/messages/{locale}.json
+SCAN-PLUGINS.JS
+
+Core and plugin translations are shallow-merged into one bundle per locale and written into the source tree. This is the one generated artifact that mutates tracked files.
+
+produces → merged message bundle per locale
+14
+src/layouts/_generated.ts
+SCAN-LAYOUTS.JS
+
+Which layout folders exist and which of the three components each one provides. The default folder is validated to contain Header, HomePage and Footer or the build fails.
+
+produces → layoutManifest with per-component presence flags
+15
+src/layouts/_component-map.ts
+SCAN-LAYOUTS.JS
+
+The client-side dynamic import map keyed by 'layout/component'. Missing components fall back to the default layout, so a brand can override only the Header and inherit everything else.
+
+produces → componentMap: Record<string, ComponentType>
+16
+src/themes/_generated.ts
+SCAN-THEMES.JS
+
+Which themes exist, with their display name, description and author. The theme selection UI is driven entirely by this manifest.
+
+produces → themeManifest: Record<string, ThemeMeta>
+17
+public/themes/<theme>.css
+SCAN-THEMES.JS
+
+Each theme stylesheet is copied into the public directory so it can be linked directly from the server-rendered layout. Serving a theme is a static asset fetch, not a bundle.
+
+produces → copied stylesheet served statically
+1.5
+Stack, by the numbers
+FRAMEWORK
+Next.js 16.4.3
+
+App Router, Turbopack dev + build. Next 16 renamed the middleware file to src/proxy.ts — the middleware entrypoint in this repo. Uses async params (params is a Promise in every route component).
+
+RUNTIME
+React 19.2.5
+
+React 19 with Server Components as the default rendering model. Most pages are async server components that read Prisma directly.
+
+LANGUAGE
+TypeScript 5.x
+
+Strict-mode TypeScript. The plugin compiler emits generated .ts files that are type-checked as part of the build, so a malformed plugin surfaces as a type error, not a runtime error.
+
+STYLING
+Tailwind CSS 4 + shadcn/ui
+
+Tailwind v4 with the new @theme token system. UI primitives are Radix-based shadcn components vendored into src/components/ui rather than pulled from a registry.
+
+PERSISTENCE
+Prisma 6.12 → MySQL 8+
+
+Prisma ORM against MySQL. The schema is a build artifact: schema.base.prisma is the source of truth for core models, plugin schemas are merged into it by scan-plugins.js.
+
+AUTHENTICATION
+NextAuth.js v4 (JWT)
+
+next-auth 4.24 with a JWT session strategy (not database sessions) and @auth/prisma-adapter for OAuth account linking. Credentials provider does its own bcryptjs comparison against the User table.
+
+INTERNATIONALISATION
+next-intl 4.9
+
+Locale-prefixed routing (/en, /ko) with middleware negotiation. The proxy force-overrides the NEXT_LOCALE cookie from the database site_locale setting so the browser cannot drift from the server.
+
+EDITOR
+Tiptap 3.13
+
+Rich text editor for board posts and widget content, with image drag-and-drop uploading through /api/tiptap-image-upload. A smaller MiniEditor is used for comments and admin fields.
+
+MEDIA PIPELINE
+Sharp 0.34
+
+Server-side image processing: resize, WebP conversion and thumbnail generation for attachments, avatars, banners and Tiptap images. Writes to the local filesystem under public/uploads.
+
+HOSTING MODEL
+Node 20.9+ · Docker · PM2
+
+Requires a long-lived Node server — there is no serverless-first path. Dockerfile and docker-compose.yml ship in-repo; ecosystem.config.js defines a PM2 process for bare-metal installs.
+
+LICENCE
+MIT licence
+
+You may use, modify, sublicense, sell and white-label. Obligations: keep the copyright notice and the licence text. No copyleft, no source-disclosure, no trademark grant — do not call your product 'NexiBase'.
+
+PLUGIN INVENTORY
+4 core + 4 bundled + 1 submodule
+
+Core always-on features: boards, contents, policies, faqs (these keep stable URLs and live in src/features). Bundled plugins in src/plugins: polls, vibe-coding-recipes, countdown-timer, weather-widget. shop is a git submodule.
+
+I18N
+en + ko language packs
+
+Two locales ship today. Adding a language requires two files: src/locales/{locale}.json and src/lib/install/seed-{locale}.ts. The scanner registers it automatically and the /install wizard shows a new button.
+
+TESTING
+node:test + tsx
+
+Unit tests colocated next to source (*.test.ts) run through tsx --test. Plus scripts/core-features.test.cjs and a check-no-cookie-consent guard that fails the build. No Playwright/Cypress end-to-end suite in CI.
+
+CADENCE
+~35 releases in 6 months
+
+v0.1 through v0.35.2 between April and October 2026, driven by a single primary maintainer. Fast iteration, low bus factor, and upstream will not coordinate with your fork's release schedule.
+
+OPERATIONAL LAYER
+Operator-only deploy tooling
+
+deploy/home/ contains a Python deployment + audit harness for the maintainer's own production site. Its own README and the root AGENTS.md both state it must not be run for ordinary installs, builds, seeds or demo deployments.
+
+UPSTREAM HISTORY
+Release & activity
+Created
+2026-04-06
+Last push
+2026-10-26
+Latest release
+v0.35.2
+Open issues
+1
+Default branch
+main
+CADENCE REALITY
+~35 releases in roughly six months with a single primary maintainer. Fast and enthusiastic, but it means upstream will not wait for your fork's refactor. Budget for periodic rebase/cherry-pick work, not a one-time clone.
+WHAT YOU INHERIT
+Blast radius of the plugin compiler
+Plugin metadata
+regex-parsed from source text
+Route URLs
+derived from slug, slug is DB-overridable
+Prisma models
+textually merged into one schema file
+Widget registry
+dynamic import map with ssr flags
+Translations
+JSON shallow-merged into src/messages
+Privacy policy
+every plugin must declare one, or the build fails
+
+Six of these are text transformations performed at build time with regex and string slicing. That is the surface to replace if you want a genuinely vendor-neutral, independently-versionable plugin ecosystem.
+
+Next: the plugin contract in full
+Folder anatomy, required files, enable/disable semantics, slug overrides, and the bundled plugin inventory.
+PLUGIN SYSTEM
+SECTION 1 OF 6
+INDEPENDENT ARCHITECTURE RESEARCH · NOT AFFILIATED WITH THE NEXIBASE AUTHORS
+NexiBase is MIT-licensed. Forking, modifying, sublicensing and white-labeling are all permitted by the licence — the obligations are attribution and licence preservation.
+RUNBOOK
+SOURCE

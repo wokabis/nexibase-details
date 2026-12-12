@@ -1,0 +1,196 @@
+NexiBase Architecture Atlas
+NEXIBASE/NEXIBASE · V0.35.2
+ARCHITECTURE
+PLUGINS
+DATA MODEL
+DESIGN SYSTEM
+AGNOSTIC REFACTOR
+WHITE-LABEL & SHIP
+UPSTREAM
+04 / DESIGN SYSTEM
+Brand lives in three places — and only two of them need a rebuild.
+
+NexiBase separates structure from presentation unusually cleanly. The theme layer is pure CSS custom properties, shipped as a static stylesheet and selected server-side with no flash of unstyled content. The widget layer is a data-driven grid: admins compose pages by dragging components into zones, and the components themselves are registry entries. The layout layer swaps Header, HomePage and Footer as a unit. This is the strongest part of the codebase for white-labeling.
+
+THEMES SHIPPED
+3
+default, cool-blue, ocean-blue
+CORE WIDGETS
+12
+src/widgets/*.meta.ts
+GRID COLUMNS
+12
+col-span in Tailwind units
+REBUILD NEEDED
+0
+for a new theme
+4.1
+Theme system
+CSS variables, server-rendered, zero rebuild
+SRC/THEMES/<NAME>/
+A theme is one CSS file
+
+A theme folder contains theme.css (mandatory) and an optional theme.meta.ts carrying name, description and author. scan-themes.js copies the stylesheet to public/themes/<name>.css and emits a manifest. Because the stylesheet is a static asset referenced from the server-rendered layout, switching themes requires no JavaScript and no rebuild of the app — only a new file in the folder and a restart of the scanner.
+
+SRC/THEMES/COOL-BLUE/THEME.CSS
+:root {
+  --background: 210 40% 98%;
+  --foreground: 222 47% 11%;
+  --primary: 199 89% 48%;
+  --primary-foreground: 210 40% 98%;
+  --radius: 0.75rem;
+  --border: 214 32% 91%;
+}
+
+.dark {
+  --background: 222 47% 8%;
+  --foreground: 210 40% 96%;
+  --primary: 199 89% 55%;
+}
+BEST PROPERTY IN THE WHOLE REPOSITORY
+There is also custom.css — a runtime stylesheet that admins can edit with no build step. For an agency white-label this is the fastest path to per-client visual tuning: set the CSS variables, ship the file.
+SHIPPED THEMES
+Preview
+DEFAULT
+COOL-BLUE
+OCEAN-BLUE
+
+Light, mid-tone and deep palettes built on the same HSL token vocabulary. A brand theme is a new folder, not a code change.
+
+TOKEN PREVIEW
+background
+0 0% 100%
+foreground
+0 0% 4%
+primary
+0 0% 9%
+muted
+0 0% 96%
+THEME
+4.2
+Widget system
+the 12-column, five-zone grid
+WIDGETPAGE + PAGEWIDGET
+Zone map
+TOP
+CENTER
+BOTTOM
+LEFT
+MAIN COLUMN
+RIGHT
+top
+Banner / hero row, spans the full centre column
+center
+Primary content stack
+bottom
+Footer-adjacent content before the site footer
+left
+Left sidebar, present on every page of the template
+right
+Right sidebar, present on every page of the template
+SRC/LIB/WIDGETS/
+Registry, renderer, editors
+GENERATED WIDGET REGISTRY
+'board-cards': {
+  component: dynamic(() => import('@/widgets/BoardCards'), { ssr: false }),
+  label: 'Board Cards',
+  defaultZone: 'center',
+  defaultColSpan: 6,
+  defaultRowSpan: 1,
+  settingsSchema: { limit: 6 },
+}
+
+Two registries are generated from the same metadata: a component registry with dynamic imports (client side) and a metadata-only registry (safe to import from server routes). Widgets declare their own default zone, column span and a settings schema, which the admin UI turns into a form and the renderer passes as props.
+
+A widget is a pair of files: Name.tsx and Name.meta.ts. The meta file is the contract — title, description, default zone, spans, settings schema, and an optional ssr: true flag for widgets with a stable server render.
+
+WHITE-LABEL TRAP: THE SHIPPED WIDGETS ARE BRANDED
+NexibaseHero, NexibaseHomeHero, NexibaseLandingHero, PgPromoSir andDemoGuide are all demonstration widgets for nexibase.com. They live in src/widgets/ (always available, never plugin-gated), so they cannot simply be disabled — they must be deleted or replaced at fork time. This is explicitly called out in the upstream AGENTS.md as a site-specific concern.
+4.3
+Layout system
+Header + HomePage + Footer as a unit
+SRC/LAYOUTS/<NAME>/
+The component matrix
+LAYOUT FOLDER	HEADER	HOMEPAGE	FOOTER
+default	✓ present	✓ present	✓ present
+(brand-override)	✓ present	— falls back	✓ present
+
+scan-layouts.js validates that a default folder exists with all three components, then emits a manifest plus a client-side component map of dynamic imports. Any additional layout folder is selectable at runtime. Missing components fall back to the default layout — so a brand can ship only a new Header and inherit the rest.
+
+SRC/LAYOUTS/_COMPONENT-MAP.TS
+export const componentMap = {
+  'default/Header':  dynamic(() => import('@/layouts/default/Header')),
+  'default/HomePage': dynamic(() => import('@/layouts/default/HomePage')),
+  'default/Footer':  dynamic(() => import('@/layouts/default/Footer')),
+}
+4.4
+White-label surface map
+effort per surface
+Site name, description, keywords, URL
+REBUILD: NONE
+
+Admin → Settings. Stored as Setting rows and read by loadSiteSettings() with safe fallbacks. Fully runtime — no rebuild.
+
+Logo & favicon
+REBUILD: LOW
+
+Logo lives in users.image plus a real file under /uploads (not a DB blob). Favicon is src/app/favicon.ico — a static asset.
+
+Colour theme
+REBUILD: NONE
+
+New folder in src/themes/ with theme.css + theme.meta.ts. Run the scanner. No application code changes.
+
+Fine visual tuning
+REBUILD: NONE
+
+custom.css, edited at runtime with no build step.
+
+Header / Footer chrome
+REBUILD: LOW
+
+New folder in src/layouts/ with the components you want to override; others fall back to default.
+
+Navigation menu
+REBUILD: NONE
+
+Menu table rows — tree structure, icons, sort order, drag-and-drop reorder in the admin. Fully runtime.
+
+Homepage composition
+REBUILD: NONE
+
+WidgetPage + PageWidget rows. Admins drag widgets into zones in a 12-column grid.
+
+Copy & translations
+REBUILD: MEDIUM
+
+src/locales/{locale}.json plus a matching src/lib/install/seed-{locale}.ts. Both are required for a new install language.
+
+Email templates
+REBUILD: HIGH
+
+src/lib/email.ts is ~18KB of hardcoded Korean HTML. Needs templating, not just translation.
+
+Auth providers
+REBUILD: MEDIUM
+
+Google, Naver and Kakao are hardcoded in auth-options.ts. Non-KR markets need a provider registry.
+
+Privacy / terms content
+REBUILD: LOW
+
+Policy model with slug + version + isActive. Versioned documents — write new versions rather than editing.
+
+Demo widgets & plugins
+REBUILD: MEDIUM
+
+Nexibase* hero widgets, PgPromoSir, DemoGuide, and the AI-dependent plugins must be deleted or dependency-stripped.
+
+Next: making it vendor-neutral
+12 ranked findings and the agnostic replacement for each one.
+AGNOSTIC REFACTOR
+STRUCTURE AND PRESENTATION ARE CLEANLY SEPARATED
+INDEPENDENT ARCHITECTURE RESEARCH · NOT AFFILIATED WITH THE NEXIBASE AUTHORS
+NexiBase is MIT-licensed. Forking, modifying, sublicensing and white-labeling are all permitted by the licence — the obligations are attribution and licence preservation.
+RUNBOOK
+SOURCE

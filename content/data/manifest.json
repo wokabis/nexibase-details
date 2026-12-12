@@ -1,0 +1,151 @@
+{
+  "bundle": "nexibase-research-markdown",
+  "built_at": "2026-12-07",
+  "source_site": "https://nexibase-architecture-atl-mtac.arcada.app",
+  "captured_at": "2026-12-07T18:44:37.756385+00:00",
+  "upstream_commit": "f13049069534d5ed5130098e99973b6042a50f26",
+  "upstream_commit_date": "2026-10-26T10:18:44+09:00",
+  "upstream_version": "0.35.2",
+  "collections": {
+    "facts": 17,
+    "layers": 26,
+    "codegen": 17,
+    "plugin-anatomy": 14,
+    "plugins": 9,
+    "flows": 10,
+    "models": 24,
+    "findings": 12,
+    "recs": 13,
+    "whitelabel": 21,
+    "runbook": 21,
+    "risks": 12
+  },
+  "records_total": 196,
+  "research_json_sha256": "4128230beb0d0e4cd680559eac72cc3d7b3f93f21c2ccc6f26e2d47bba9b1046",
+  "files": {
+    "00-provenance-and-method.md": {
+      "sha256": "4fe42be0c75ce43c391c98f4b66e021fa6b43855b6c4558c87f34f8df0a8dc48",
+      "bytes": 10717
+    },
+    "01-architecture-deep-dive.md": {
+      "sha256": "38062b33e1daecb4509df5d7318b80184b4bde88e0baebfea4f817f643831eca",
+      "bytes": 52637
+    },
+    "02-plugin-system.md": {
+      "sha256": "8135bf94dc4365befb6820d8810b502681b04da64d3271e9b37e45e65d937bf8",
+      "bytes": 30790
+    },
+    "03-data-model.md": {
+      "sha256": "a750054f9e2450534e24bd977a176a829669a3f0e2e55a6d50f3ea8f8c8e2d03",
+      "bytes": 32015
+    },
+    "04-design-system.md": {
+      "sha256": "5eabc30c29c5ac15e26e160d8198847d6312bdd0dfaaa6ee3a3bdcd309590fba",
+      "bytes": 11108
+    },
+    "05-agnostic-refactor.md": {
+      "sha256": "6c0c5cb7d371ad57ca5f7985481935b38f7d86114c12c057166e1654d0db86f6",
+      "bytes": 37572
+    },
+    "06-clone-modify-extend.md": {
+      "sha256": "61a3c9498c8746c57fee8cdf0e86b828ee9d695e5d31a36f9e772af59e198106",
+      "bytes": 24272
+    },
+    "07-white-label-and-ship.md": {
+      "sha256": "3f496ebf0d417e90615fba5027a89e85dea20f2b062e9427085c40fad8db1c80",
+      "bytes": 27822
+    },
+    "08-more-agnostic-suggestions.md": {
+      "sha256": "3e1bdb73a0bfa688b567de3e9068617ca2601524cc117a8b2886228ca8e121b0",
+      "bytes": 21630
+    },
+    "README.md": {
+      "sha256": "ff29bedf5f019f80717b9a943f9728a86d9f426061d8508cea325cb331dbb0cd",
+      "bytes": 5135
+    },
+    "SOURCES.md": {
+      "sha256": "9a36f43564e8b80326b441092ce773addd082de279db96530eeea173ac0dfdf8",
+      "bytes": 6845
+    },
+    "nexibase-research-all.md": {
+      "sha256": "92b3a39057463947eaea3cf6e20bf02a240d393ed75fe530d13d0baa995930da",
+      "bytes": 262586
+    },
+    "data/research.json": {
+      "sha256": "4128230beb0d0e4cd680559eac72cc3d7b3f93f21c2ccc6f26e2d47bba9b1046",
+      "bytes": 148938
+    },
+    "data/rendered/page-data-model.txt": {
+      "sha256": "542766701c2339de340f1f079bb70708b5eae8f203fdd2688fa7fad6a89e2863",
+      "bytes": 6387
+    },
+    "data/rendered/page-design-system.txt": {
+      "sha256": "9b80f379329bf754770bf0c0773187b8504ed516fd0129bba799757609a3b06c",
+      "bytes": 6818
+    },
+    "data/rendered/page-home.txt": {
+      "sha256": "e2f2ac00614833859d9eba419051888687f0a8e5e2e314fa8ab2ad080af2de0a",
+      "bytes": 19237
+    },
+    "data/rendered/page-plugins.txt": {
+      "sha256": "84d5e97910ce581b1cd97a00a24ead125f1f3c6d3bc7f2f842f0b72db10507a2",
+      "bytes": 10467
+    },
+    "data/rendered/page-refactor.txt": {
+      "sha256": "feebcf83abb9ba999d69d3144325c779309988c280969c739349e294af03bd6b",
+      "bytes": 24158
+    },
+    "data/rendered/page-ship.txt": {
+      "sha256": "05754f62456e9586200801c46982ec1eb95c3c41c906e00da1cdb435a2f35190",
+      "bytes": 15500
+    },
+    "data/csv/codegen.csv": {
+      "sha256": "f1e37fb2bc31271b2d1e1cfa67e0c82a237e000fe62614ce90e9aa971e04c900",
+      "bytes": 8557
+    },
+    "data/csv/facts.csv": {
+      "sha256": "4802d1a75d63f7b5c2fe91b926a4f8f417b8dcabc88fef171336e7ec9cfd9223",
+      "bytes": 5582
+    },
+    "data/csv/findings.csv": {
+      "sha256": "880d21beee3ac581fc6f686f7ef01932bcf6603d535dc9a2a5a279ea19a943d5",
+      "bytes": 9885
+    },
+    "data/csv/flows.csv": {
+      "sha256": "547a0698f89862503d4b0ccf8332c2d03722b954bcfa00e923a5a5a0fa46c40e",
+      "bytes": 4658
+    },
+    "data/csv/layers.csv": {
+      "sha256": "04698294ff9244ae2d6e3bb6fb3d0f6ebb5bc46a8f4fdd8a86350a62f916ad81",
+      "bytes": 16687
+    },
+    "data/csv/models.csv": {
+      "sha256": "d936780469becfccc515d32aa85f1627cb77ddf0fbb99444507d0889dde13a1a",
+      "bytes": 27031
+    },
+    "data/csv/plugin-anatomy.csv": {
+      "sha256": "894b37645d28ab07003d7e790e5d25d1e604b2abe0c0a5d42cdf12abc5fc717b",
+      "bytes": 10560
+    },
+    "data/csv/plugins.csv": {
+      "sha256": "79853213c8df92177e9e3817d7d6764884eba03d6c24673409fd731303d755ab",
+      "bytes": 3629
+    },
+    "data/csv/recs.csv": {
+      "sha256": "93e88f9bd07688fc05c58b82b28059de625a9bb3aca8e7f9f5316618dff037fa",
+      "bytes": 16436
+    },
+    "data/csv/risks.csv": {
+      "sha256": "b768dfd0d1169a79b79b886240676a60003a5d87614e00b17423b8a3e0e9304a",
+      "bytes": 6859
+    },
+    "data/csv/runbook.csv": {
+      "sha256": "e98d54641da3bb684d8544349db295cf4e6f2b129215f28d91ef5e633d1f869a",
+      "bytes": 12026
+    },
+    "data/csv/whitelabel.csv": {
+      "sha256": "6b0c90f17970fc87f4d3a7d1cfbc803775248a9e5384f4f6abe40c2e46e401be",
+      "bytes": 9306
+    }
+  }
+}

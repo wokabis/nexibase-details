@@ -1,0 +1,247 @@
+NexiBase Architecture Atlas
+NEXIBASE/NEXIBASE · V0.35.2
+ARCHITECTURE
+PLUGINS
+DATA MODEL
+DESIGN SYSTEM
+AGNOSTIC REFACTOR
+WHITE-LABEL & SHIP
+UPSTREAM
+02 / PLUGIN SYSTEM
+Convention over configuration — and the exact shape of the contract.
+
+A NexiBase plugin is a folder. One file is mandatory (plugin.ts), one more is mandatory-but-may-be-empty (withdrawal-policy.ts), and eleven more are optional capabilities that the scanner detects by file existence. The contract is deliberately loose: no manifest schema, no package.json, no lifecycle hooks, no dependency isolation. What you gain is extraordinary reach for the effort — what you give up is versioning, isolation and a real public API surface.
+
+MIT · FORK FREELY
+BUILD-TIME DISCOVERY
+NO RUNTIME ISOLATION
+REGEX-PARSED METADATA
+SUBMODULE-FRIENDLY
+2.1
+Plugin folder anatomy
+every file the scanner looks for
+SRC/PLUGINS/<NAME>/
+Capability matrix
+plugin.ts
+required
+REQ
+schema.prisma
+optional
+schema.user.prisma
+optional
+routes/
+optional
+api/
+optional
+admin/
+optional
+admin/menus.ts
+optional
+widgets/
+optional
+menus/header.ts · menus/footer.ts
+optional
+header-widget.tsx
+optional
+locales/{locale}.json
+optional
+withdrawal-policy.ts
+required (may be empty)
+REQ
+components/ · lib/
+optional
+src/plugins/shop (git submodule)
+distribution
+METADATA
+plugin.ts
+BUILD WILL FAIL WITHOUT IT
+
+The only file that is truly required to identify a plugin. It declares the plugin's identity and its default on/off state. Everything else about a plugin is discovered by file existence.
+
+THE CONTRACT
+
+export default { name: 'Polls', slug: 'polls', version: '1.0.0', author: 'nexibase', authorDomain: 'https://nexibase.com', repository: 'https://github.com/nexibase/...', description: 'Community polls', defaultEnabled: true, myPageMenus: [ { label: 'My Polls', icon: 'BarChart3', subPath: 'polls' }, ], }"
+
+HOW IT IS DETECTED
+
+The scanner does NOT import this file. It reads the source as text and matches fields with regular expressions such as name:\s*['"`]...['"`]. A plugin without a plugin.ts is skipped with a warning.
+
+2.2
+Enable / disable and slug semantics
+SETTING TABLE
+Runtime state lives in a KV row
+SRC/LIB/PLUGINS.TS
+isPluginEnabled(folder) {
+  const setting = await prisma.setting.findUnique({
+    where: { key: `plugin_${folder}_enabled` }
+  })
+  if (setting) return setting.value === 'true'
+  return plugin.defaultEnabled   // from plugin.ts
+}
+Disabling a plugin never drops its tables or rows — the schema is always merged.
+Disabled routes are blocked in the middleware, which rewrites to /not-found.
+Menus and widgets belonging to a disabled plugin are filtered at render time.
+The admin sidebar entry disappears, but the database records survive untouched.
+THIS PART IS GENUINELY WELL BUILT
+Data preservation across the enable/disable boundary is handled properly, and the mandatory withdrawal-policy.ts means a plugin can never silently orphan personal data. Keep this invariant in any refactor.
+SLUG OVERRIDE
+URLs are data, not code
+DEFAULT
+/{slug}
+/api/{slug}
+/admin/{slug}
+/api/admin/{slug}
+OVERRIDDEN
+/kyungmae
+/api/kyungmae
+/admin/kyungmae
+/api/admin/kyungmae
+
+The slug is a runtime setting (plugin_{folder}_slug) but the route wrappers are generated at build time from the build-time slug. The two must agree, which is why changing a slug requires a server restart. The middleware reconciles this by reading the current slug from the database when it decides whether to block a path.
+
+FORK CONSEQUENCE
+If you white-label and change many slugs at once, you will silently break the route tree on the first deploy that does not restart the Node process. Make slug changes a deploy-time operation, not a runtime toggle.
+2.3
+Plugin inventory
+what ships today
+CORE
+boards
+ALWAYS ON
+
+The board system: unlimited boards, per-board membership flags for list/read/write/comment access, Tiptap posts with image drag-and-drop, threaded comments, reactions, secret posts, pinned notices, gallery views and file attachments.
+
+boards
+posts
+comments
+reactions
+CORE
+contents
+ALWAYS ON
+
+Static content pages addressed by slug, with a public flag and long-form rich content. The simplest possible feature — and a good template for a first plugin.
+
+content
+pages
+CORE
+policies
+ALWAYS ON
+
+Legal documents — terms of service, privacy policy — stored with a slug and a version, with exactly one active version per slug. Versioning means a published document is never retroactively edited.
+
+policies
+legal
+versioned
+CORE
+faqs
+ALWAYS ON
+
+Categorised support articles with helpful/not-helpful feedback and an immutable per-viewer view ledger so view counts cannot be inflated by refreshes.
+
+faq
+support
+categories
+BUNDLED
+polls
+IN TREE
+
+Community polls with multiple-choice voting and result bars. Demonstrates the full plugin surface: its own Prisma models, its own User relations, public routes, admin pages, a homepage widget, a menu entry, locale files and a withdrawal policy.
+
+schema.prisma
+schema.user.prisma
+routes/
+api/
+admin/
+widgets/
+menus/
+locales/
+withdrawal-policy.ts
+BUNDLED
+vibe-coding-recipes
+IN TREE
+
+An AI-generated recipe library with a cron job, prompt builder and validator. The best example of a plugin carrying its own background work — and the clearest example of a plugin introducing a paid third-party dependency (the Anthropic SDK) into the host.
+
+AI
+cron
+@anthropic-ai/sdk
+BUNDLED
+countdown-timer
+IN TREE
+
+A widget-only plugin: a countdown timer with a meta file and nothing else. Proves the convention system degrades gracefully — a plugin can be a single component.
+
+widget only
+no schema
+BUNDLED
+weather-widget
+IN TREE
+
+A weather widget with locale files for its labels. Another minimal plugin showing that widgets carry their own translations.
+
+widget only
+locales
+SUBMODULE
+shop
+SUBMODULE @ BA99721
+
+Full e-commerce: product categories, products, cart, orders, fulfilment with two phases, and payment integration (an Inicis gateway). Distributed as a git submodule so it can be versioned independently.
+
+commerce
+orders
+payments
+fulfilment
+nexibase/plugin-shop
+https://github.com/nexibase/plugin-shop
+2.4
+Generated from a plugin
+scan-plugins.js output for one plugin
+EMITTED ARTIFACTS
+One plugin, nine generated consequences
+src/plugins/_generated.ts
+The runtime's view of the plugin world: name, slug, version, author, defaultEnabled, and boolean capability flags for routes, api, admin, widgets, menus and schema, plus the parsed header/footer menus, widget metas, admin menus and myPage menus.
+src/lib/plugins.ts, admin plugin list, proxy plugin blocking
+prisma/schema.prisma
+The single flat Prisma schema Prisma actually generates a client from: core models from schema.base.prisma, then every plugin's models appended verbatim, with plugin User relations spliced in.
+prisma generate, prisma migrate, all server code
+src/app/[locale]/<slug>/**/page.tsx
+For each page.tsx inside a plugin's routes/ folder, a one-line re-export wrapper is written into the App Router tree, including generateMetadata when the source exports it.
+Next.js App Router
+src/app/api/<slug>/**/route.ts
+For each route.ts inside a plugin's api/ folder, a wrapper re-exporting only the HTTP verbs actually implemented — GET, POST, PUT, DELETE or PATCH.
+Next.js route handlers, fetch calls from plugin UI
+src/app/[locale]/admin/<slug>/page.tsx
+Admin page wrappers are written into the locale-scoped admin tree, skipping the admin/api subfolder so admin API handlers do not become pages.
+admin sidebar and pages
+src/app/api/admin/<slug>/**/route.ts
+Admin API handlers get their own wrappers under the admin API prefix, mirroring the public plugin API tree one level deeper.
+admin client mutations
+src/lib/widgets/_generated-registry.ts
+The client-side widget registry: a map from kebab-case widget key to a dynamic import, label, description, default zone, default spans and settings schema. Independent widgets from src/widgets and plugin widgets are merged into one map.
+WidgetRenderer, admin widget palette, drag-and-drop editor
+src/lib/widgets/_generated-metadata.ts
+A metadata-only twin of the widget registry with no component imports, so server routes can read widget labels and defaults without pulling client code into the server bundle.
+server components, admin page previews, sitemap generation
+src/lib/widgets/_generated-header-widgets.ts
+Plugins that ship a header-widget.tsx get an entry here, letting a plugin inject an icon or control into the site header without editing core layout code.
+src/layouts/default/Header.tsx
+src/lib/withdrawal/_generated-policies.ts
+The per-plugin privacy policy manifest. Each plugin declares retain, retain-via-parent, delete or custom for every model that references a user. A missing policy file fails the build.
+executeWithdrawalPhase2, admin withdrawal audit page
+src/i18n/_generated-locales.ts
+The set of installable locales is derived by intersecting the locale JSON files with the presence of a matching install seed file. Both are required for a language to be offered at /install.
+next-intl routing, install wizard language picker
+src/lib/install/_generated-registry.ts
+Maps each supported locale to its install seed function and display name, so the install wizard can offer every language with its own seeded boards and menus.
+src/lib/install/runInstall.ts, /install/setup page
+src/messages/{locale}.json
+Core and plugin translations are shallow-merged into one bundle per locale and written into the source tree. This is the one generated artifact that mutates tracked files.
+next-intl message loading at runtime
+THE SUB-MODULE STORY
+shop is not in the repository — it is a git submodule pinned at commit ba99721. That is the intended distribution model for third-party plugins: a plugin author owns a repository, a site owner adds it with git submodule add , the scanner picks it up. The problem is that the plugin must compile against the host's Prisma client and the host's internal lib paths, so there is no stable version boundary — the submodule is pinned to one upstream commit of the core. Decouple that and you have a real plugin ecosystem.
+Next: the persistence model
+24 core Prisma models, the schema-merge strategy, and how plugin models attach to User.
+DATA MODEL
+INDEPENDENT ARCHITECTURE RESEARCH · NOT AFFILIATED WITH THE NEXIBASE AUTHORS
+NexiBase is MIT-licensed. Forking, modifying, sublicensing and white-labeling are all permitted by the licence — the obligations are attribution and licence preservation.
+RUNBOOK
+SOURCE
